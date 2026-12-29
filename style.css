@@ -85,3 +85,23 @@ footer{padding-top:10px;box-shadow:0 -4px 20px #28162106;border-radius:20px 20px
 .live .sessionNotice{margin:17px auto 13px}.live .who small{font-weight:600}.live .prior .reply,.prior .reply{margin-bottom:10px}.suggest button:last-child{font-size:.85rem}
 @media(max-width:365px){.suggest button:last-child{font-size:.79rem}.assist.live header h2{left:43%}}
 
+
+/* Single viewport on phones. Only content panes may scroll. */
+@media(max-width:900px){
+ html,body{height:100%;min-height:0;overflow:hidden;overscroll-behavior:none}
+ body{position:fixed;inset:0;background:#f6f6fa}
+ #phone{position:absolute;inset:auto 0 auto;top:var(--view-top,0px);height:100%;height:var(--view-height,100%);min-height:0}
+ #screen{min-height:0;overflow:hidden;overflow:clip}
+ #body,.sheet{overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch}
+ #phone input:not([type=checkbox]),#phone textarea,#phone select{font-size:16px}
+ #msg{line-height:1.45;min-height:36px}
+ #msg:focus-visible{outline:none}
+ .assist #body{overflow-anchor:none}
+ .typing .assist footer{padding-block:6px 7px;border-radius:16px 16px 0 0}
+ .typing .assist footer .quickbar,.typing .assist footer .hint{display:none}
+ .typing .assist .send{min-height:46px;padding-block:4px}
+ .typing .assist .send button{height:36px;width:36px}
+ .typing .assist header{padding-block:6px;min-height:45px}
+ .typing .assist #body{padding-bottom:10px}
+ .typing .sheet{padding-bottom:12px}
+}

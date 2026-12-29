@@ -73,6 +73,7 @@ ended=null
 if(page!='ai'){stack.push(snapshot());page='ai'}
 chat.push({q:q||t,t,b,acts,extra});trace('生成答复',t);render()}
 function log(k,v){s.record.unshift([k,v,now()]);s.record=s.record.slice(0,120);save();trace(k,v)}
+let composerMode=''
 function render(){
 close();desk();$('toast').textContent=''
 let homePage=page=='home',isAi=page=='ai'
@@ -82,7 +83,10 @@ if(homePage)topbar.innerHTML='<div class="identity"><span>鑫</span>鑫权益</d
 if(isAi&&active()){topbar.innerHTML=B('back',I('back'),'ico','收起聊天')+'<h2>小鑫 AI 权益助手</h2>'+te('endLive','咨询结束');$('screen').className+=' live'}
 if(isAi&&ended)topbar.innerHTML=B('home',I('back'),'ico','返回首页')+'<h2>咨询记录</h2>'+te('welcome','问小鑫')
 drawFloat()
-foot.innerHTML=isAi?(ended?endPanel():chatbar()):nav()
+// Preserve the focused field across turns. Replacing it dismisses the iOS keyboard.
+const mode=isAi&&!ended?(active()?'agent':'ai'):''
+if(!mode||composerMode!==mode)foot.innerHTML=isAi?(ended?endPanel():chatbar()):nav()
+composerMode=mode
 body.innerHTML=homePage?home():isAi?(active()||ended?liveView():chat.length?thread():welcome()):page=='wallet'?widget()+ticket()+card([['claim','我的领券记录'],['near','查找可用门店'],['pay','付款没优惠'],['records','我的咨询'],['rules','使用说明'],['id','当前账号 · '+num()]].map(([a,l])=>item(a,l)).join('')):page=='shops'?stores():page=='logs'?records():casePage()
 body.scrollTop=0
 if(isAi&&(active()||ended))body.scrollTop=body.scrollHeight;else if(isAi&&chat.length)body.scrollTop=Math.max(0,body.querySelector('article:last-of-type').offsetTop-4)
@@ -510,7 +514,71 @@ document.addEventListener('keydown',ev=>{if(ev.key=='Escape')close();if(ev.key==
 document.addEventListener('visibilitychange',watchChat)
 if(window.addEventListener){window.addEventListener('pageshow',watchChat);window.addEventListener('focus',watchChat)}
 restoreChat()
-if(window.visualViewport){function resize(){if(innerWidth<=900&&visualViewport.scale===1)$('phone').style.height=visualViewport.height+'px';else $('phone').style.height=''}visualViewport.addEventListener('resize',resize);window.addEventListener('resize',resize);resize()}
+// iOS WeChat can pan the visual viewport after its height has changed.
+// Follow both measurements in the same frame and leave document scrolling locked.
+function bindMobileViewport(){
+ const phone=$('phone'), vv=window.visualViewport, root=document.documentElement
+ const narrow=window.matchMedia('(max-width:900px)')
+ let frame=0, full=0, width=0, lastH=0, keyboard=false, timers=[]
+ const input=()=>document.activeElement?.matches('input:not([type=checkbox]),textarea')
+ function fit(){
+  frame=0
+  if(!narrow.matches){
+   phone.style.removeProperty('--view-top')
+   phone.style.removeProperty('--view-height')
+   phone.classList.remove('typing')
+   full=lastH=width=0;keyboard=false
+   return
+  }
+  if(vv&&Math.abs(vv.scale-1)>0.02)return // keep native pinch zoom
+  const h=Math.round(vv?.height||window.innerHeight||root.clientHeight)
+  if(h<1)return
+  const layout=Math.max(root.clientHeight,window.innerHeight,h)
+  const top=Math.max(0,Math.min(Math.round(vv?.offsetTop||0),layout-h))
+  if(Math.abs(root.clientWidth-width)>30){full=0;width=root.clientWidth}
+  if(!full||(!input()&&!keyboard))full=layout
+  full=Math.max(full,layout)
+  const next=(input()||keyboard)&&full-h>95
+  const stick=page==='ai'&&(active()||(chat.length&&body.scrollTop>0))&&body.scrollHeight-body.clientHeight-body.scrollTop<40
+  const resized=h!==lastH||next!==keyboard
+  phone.style.setProperty('--view-top',top+'px')
+  phone.style.setProperty('--view-height',h+'px')
+  phone.classList.toggle('typing',next)
+  lastH=h;keyboard=next
+  if(!next&&!top&&!input()&&window.scrollY>0)window.scrollTo(0,0)
+  if(resized&&stick)body.scrollTop=body.scrollHeight
+  if(resized&&input()&&document.activeElement.id!=='msg'){
+   const field=document.activeElement, pane=field.closest('.sheet,#body')
+   if(pane){
+    const box=field.getBoundingClientRect(), area=pane.getBoundingClientRect()
+    if(box.bottom>area.bottom-10)pane.scrollTop+=box.bottom-area.bottom+10
+    else if(box.top<area.top+10)pane.scrollTop+=box.top-area.top-10
+   }
+  }
+ }
+ function sync(){if(!frame)frame=requestAnimationFrame(fit)}
+ function settle(){
+  sync()
+  timers.forEach(clearTimeout)
+  timers=[100,320,600].map(ms=>setTimeout(sync,ms))
+ }
+ vv?.addEventListener('resize',sync)
+ vv?.addEventListener('scroll',sync)
+ vv?.addEventListener('scrollend',sync)
+ window.addEventListener('resize',sync)
+ window.addEventListener('scroll',sync,{passive:true})
+ window.addEventListener('orientationchange',settle)
+ window.addEventListener('pageshow',settle)
+ // Keep the keyboard open on send without blocking submit or IME composition.
+ foot.addEventListener('mousedown',e=>{
+  if(document.activeElement?.id==='msg'&&e.target.closest('#ask button'))e.preventDefault()
+ })
+ document.addEventListener('focusin',settle)
+ document.addEventListener('focusout',settle)
+ document.addEventListener('visibilitychange',settle)
+ fit()
+}
+if(window.matchMedia)bindMobileViewport()
 render()
 
 let dragInfo=null,blockTap=false
